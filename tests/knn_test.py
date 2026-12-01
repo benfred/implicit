@@ -53,3 +53,12 @@ def test_all_pairs_knn():
         assert set(knn[rowid].indices) == set(
             colid for colid, _ in sorted(zip(row.indices, row.data), key=lambda x: -x[1])[:K]
         )
+
+
+def test_recommend_excludes_already_liked_items():
+    counts = csr_matrix([[1.0, 0.0], [1.0, 1.0]])
+    model = implicit.nearest_neighbours.CosineRecommender(K=2, num_threads=1)
+    model.fit(counts, show_progress=False)
+
+    ids, _ = model.recommend(0, counts[0], N=2)
+    np.testing.assert_array_equal(ids, [1])
