@@ -37,7 +37,6 @@ cdef extern from "implicit/nearest_neighbours.h" namespace "implicit" nogil:
         SparseMatrixMultiplier(Index item_count)
         void add(Index index, Value value)
         void foreach[Function](Function & f)
-        vector[Value] sums
 
 
 cdef class NearestNeighboursScorer(object):
@@ -49,6 +48,7 @@ cdef class NearestNeighboursScorer(object):
     cdef int[:] similarity_indices
     cdef double[:] similarity_data
 
+    cdef vector[bool] liked_items
     cdef object lock
 
     def __cinit__(self, similarity):
@@ -56,12 +56,13 @@ cdef class NearestNeighboursScorer(object):
         self.similarity_indptr = similarity.indptr
         self.similarity_indices = similarity.indices
         self.similarity_data = similarity.data.astype(np.float64)
+        self.liked_items.resize(similarity.shape[0])
         self.lock = threading.RLock()
 
     @cython.boundscheck(False)
     def recommend(self, int[:] user_indptr, int[:] user_indices, floating[:] user_data,
                   int K=10, bool remove_own_likes=True):
-        cdef int index1, index2, i, count
+        cdef int index1, index2, i, item, count
         cdef double weight
         cdef double temp
         cdef pair[double, int] result
@@ -73,19 +74,22 @@ cdef class NearestNeighboursScorer(object):
         try:
             with self.lock:
                 with nogil:
+                    if remove_own_likes:
+                        for index1 in range(user_indptr[0], user_indptr[1]):
+                            self.liked_items[user_indices[index1]] = True
+
                     for index1 in range(user_indptr[0], user_indptr[1]):
                         i = user_indices[index1]
                         weight = user_data[index1]
 
                         for index2 in range(self.similarity_indptr[i], self.similarity_indptr[i+1]):
-                            self.neighbours.add(self.similarity_indices[index2],
-                                                self.similarity_data[index2] * weight)
+                            item = self.similarity_indices[index2]
+                            if not remove_own_likes or not self.liked_items[item]:
+                                self.neighbours.add(item, self.similarity_data[index2] * weight)
 
                     if remove_own_likes:
-                        # set the score to 0 for things already liked
                         for index1 in range(user_indptr[0], user_indptr[1]):
-                            i = user_indices[index1]
-                            self.neighbours.sums[i] = 0
+                            self.liked_items[user_indices[index1]] = False
 
                     self.neighbours.foreach(dereference(topK))
 
