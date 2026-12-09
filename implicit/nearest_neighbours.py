@@ -222,6 +222,8 @@ class BM25Recommender(ItemItemRecommender):
 def tfidf_weight(X):
     """Weights a Sparse Matrix by TF-IDF Weighted"""
     X = coo_matrix(X)
+    X.sum_duplicates()
+    X.eliminate_zeros()
 
     # calculate IDF
     N = float(X.shape[0])
@@ -236,6 +238,8 @@ def normalize(X):
     """equivalent to scipy.preprocessing.normalize on sparse matrices
     , but lets avoid another dependency just for a small utility function"""
     X = coo_matrix(X)
+    X.sum_duplicates()
+    X.eliminate_zeros()
     X.data = X.data / sqrt(bincount(X.row, X.data**2))[X.row]
     return X
 
@@ -244,6 +248,10 @@ def bm25_weight(X, K1=100, B=0.8):
     """Weighs each row of a sparse matrix X  by BM25 weighting"""
     # calculate idf per term (user)
     X = coo_matrix(X)
+    X.sum_duplicates()
+    X.eliminate_zeros()
+    if not X.nnz:
+        return X.astype(np.result_type(X.dtype, np.float64), copy=False)
 
     N = float(X.shape[0])
     idf = log(N) - log1p(bincount(X.col))
