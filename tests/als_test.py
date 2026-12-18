@@ -324,6 +324,18 @@ def test_calculate_loss_simple(use_gpu):
     assert loss == pytest.approx(2.0)
 
 
+@pytest.mark.parametrize("use_gpu", [True, False] if HAS_CUDA else [False])
+def test_calculate_loss_negative_feedback(use_gpu):
+    als = implicit.gpu.als if use_gpu else implicit.cpu.als
+    ratings = csr_matrix([[2.0, -3.0, 0.0]], dtype="float32")
+    user_factors = np.array([[1.0]], dtype="float32")
+    item_factors = np.array([[1.0], [0.5], [0.0]], dtype="float32")
+
+    # Only the disliked item has a nonzero error. Its target is zero.
+    loss = als.calculate_loss(ratings, user_factors, item_factors, regularization=0)
+    assert loss == pytest.approx(3 * 0.5**2 / (2 + 3 + 1))
+
+
 @pytest.mark.skipif(not implicit.gpu.HAS_CUDA, reason="needs cuda build")
 @pytest.mark.parametrize("n_users", [2**13, 2**19])
 @pytest.mark.parametrize("n_items", [2**19])

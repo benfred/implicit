@@ -224,13 +224,13 @@ __global__ void calculate_loss_kernel(int factors, size_t user_count,
       float Yi = convert<T, float>(Y[indices[index] * factors + threadIdx.x]);
       float confidence = data[index];
       if (confidence > 0) {
+        loss += confidence;
         r +=
             ((confidence - 1) * dot(Yi, x_value, shared) - 2 * confidence) * Yi;
       } else {
         confidence *= -1;
         r += ((confidence - 1) * dot(Yi, x_value, shared)) * Yi;
       }
-      loss += confidence;
       total_confidence += confidence;
     }
     loss += dot(x_value, r, shared);
