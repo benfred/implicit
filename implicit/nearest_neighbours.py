@@ -21,6 +21,8 @@ class ItemItemRecommender(RecommenderBase):
         means to default to the number of cores on the machine.
     """
 
+    _extra_parameters = ()
+
     def __init__(self, K=20, num_threads=0):
         self.similarity = None
         self.K = K
@@ -165,6 +167,8 @@ class ItemItemRecommender(RecommenderBase):
 
     def save(self, fileobj_or_path):
         args = {"K": self.K}
+        for name in self._extra_parameters:
+            args[name] = getattr(self, name)
         m = self.similarity
         if m is not None:
             args.update(
@@ -187,6 +191,9 @@ class ItemItemRecommender(RecommenderBase):
                 ret.similarity = similarity
                 ret.scorer = NearestNeighboursScorer(similarity)
             ret.K = data["K"]
+            for name in cls._extra_parameters:
+                if name in data:
+                    setattr(ret, name, data[name].item())
             return ret
 
 
@@ -208,6 +215,8 @@ class TFIDFRecommender(ItemItemRecommender):
 
 class BM25Recommender(ItemItemRecommender):
     """An Item-Item Recommender on BM25 distance between items"""
+
+    _extra_parameters = ("K1", "B")
 
     def __init__(self, K=20, K1=1.2, B=0.75, num_threads=0):
         super().__init__(K, num_threads)

@@ -1,3 +1,4 @@
+import io
 import unittest
 
 import numpy as np
@@ -9,6 +10,21 @@ import implicit
 
 
 class BM25Test(unittest.TestCase, RecommenderBaseTestMixin):
+    def test_save_load_parameters(self):
+        model = implicit.nearest_neighbours.BM25Recommender(K=7, K1=2.5, B=0.2)
+        buffer = io.BytesIO()
+        model.save(buffer)
+        buffer.seek(0)
+        restored = model.load(buffer)
+        self.assertEqual((restored.K, restored.K1, restored.B), (7, 2.5, 0.2))
+
+    def test_load_legacy_parameters(self):
+        buffer = io.BytesIO()
+        np.savez(buffer, K=7)
+        buffer.seek(0)
+        restored = implicit.nearest_neighbours.BM25Recommender.load(buffer)
+        self.assertEqual((restored.K, restored.K1, restored.B), (7, 1.2, 0.75))
+
     def _get_model(self):
         return implicit.nearest_neighbours.BM25Recommender(K=50)
 
