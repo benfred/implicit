@@ -48,6 +48,9 @@ class MatrixFactorizationBase(RecommenderBase):
             user_count = 1 if np.isscalar(userid) else len(userid)
             if user_items.shape[0] != user_count:
                 raise ValueError("user_items must contain 1 row for every user in userids")
+            # Items added since training have neither factors nor scores to filter.
+            if user_items.shape[1] > self.item_factors.shape[0]:
+                user_items = user_items[:, : self.item_factors.shape[0]]
 
         user = self._user_factor(userid, user_items, recalculate_user)
 

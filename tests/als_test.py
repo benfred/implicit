@@ -42,6 +42,31 @@ def test_zero_iterations_with_loss(use_gpu):
     model.fit(csr_matrix(np.ones((10, 10))), show_progress=False)
 
 
+def test_recommend_filters_likes_beyond_model_catalog():
+    model = AlternatingLeastSquares(factors=1, use_gpu=False, num_threads=1)
+    model.user_factors = np.ones((2, 1), dtype=np.float32)
+    model.item_factors = np.array([[3], [2], [1]], dtype=np.float32)
+    # Item 3 was added after training and cannot be recommended.
+    user_items = csr_matrix([[1, 0, 0, 1], [0, 1, 0, 1]])
+
+    ids, scores = model.recommend(np.arange(2), user_items, N=2)
+
+    assert_array_equal(ids, [[1, 2], [0, 2]])
+    assert_array_equal(scores, [[2, 1], [3, 1]])
+
+
+def test_recommend_recalculates_user_from_known_items_only():
+    model = AlternatingLeastSquares(factors=1, use_gpu=False, num_threads=1)
+    model.item_factors = np.array([[3], [2], [1]], dtype=np.float32)
+    user_items = csr_matrix([[1, 0, 0, 1]])
+
+    expected = model.recommend(0, user_items[:, :3], N=2, recalculate_user=True)
+    ids, scores = model.recommend(0, user_items, N=2, recalculate_user=True)
+
+    assert_array_equal(ids, expected[0])
+    assert_array_equal(scores, expected[1])
+
+
 @pytest.mark.skipif(not HAS_CUDA, reason="test requires gpu")
 def test_recalculate_after_cpu_conversion():
     # test out issue reported in https://github.com/benfred/implicit/issues/597
