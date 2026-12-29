@@ -1,5 +1,6 @@
 import unittest
 
+import numpy as np
 from recommender_base_test import RecommenderBaseTestMixin, get_checker_board
 
 from implicit.approximate_als import (
@@ -103,6 +104,30 @@ try:
     import faiss  # noqa pylint: disable=unused-import
 
     class FaissALSTest(unittest.TestCase, RecommenderBaseTestMixin):
+        def test_similar_items_preserves_factors(self):
+            model = self._get_model()
+            factors = np.array([[3, 4], [0, 1], [0, 0]], dtype=np.float32)
+            model.model.item_factors = factors.copy()
+            model.similar_items_index = faiss.IndexFlatIP(2)
+            model.similar_items_index.add(np.eye(2, dtype=np.float32))
+
+            ids, scores = model.similar_items(0, N=2)
+            np.testing.assert_array_equal(ids, [1, 0])
+            np.testing.assert_allclose(scores, [0.8, 0.6])
+            np.testing.assert_array_equal(model.model.item_factors, factors)
+
+        def test_similar_items_zero_norm(self):
+            model = self._get_model()
+            model.model.item_factors = np.array([[3, 4], [0, 0]], dtype=np.float32)
+            model.similar_items_index = faiss.IndexFlatIP(2)
+            model.similar_items_index.add(np.eye(2, dtype=np.float32))
+
+            with np.errstate(invalid="raise"):
+                _, scores = model.similar_items(1, N=2)
+                _, batch = model.similar_items([0, 1], N=2)
+            np.testing.assert_array_equal(scores, [0, 0])
+            np.testing.assert_array_equal(batch[1], scores)
+
         def _get_model(self):
             return FaissAlternatingLeastSquares(
                 nlist=1, nprobe=1, factors=32, regularization=0, use_gpu=False, random_state=23
