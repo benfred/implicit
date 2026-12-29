@@ -142,9 +142,11 @@ class AlternatingLeastSquares(MatrixFactorizationBase):
         s = time.time()
         # Initialize the variables randomly if they haven't already been set
         if self.user_factors is None:
-            self.user_factors = random_state.random((users, self.factors), dtype=self.dtype) * 0.01
+            self.user_factors = random_state.random((users, self.factors), dtype=self.dtype)
+            self.user_factors *= 0.01
         if self.item_factors is None:
-            self.item_factors = random_state.random((items, self.factors), dtype=self.dtype) * 0.01
+            self.item_factors = random_state.random((items, self.factors), dtype=self.dtype)
+            self.item_factors *= 0.01
 
         log.debug("Initialized factors in %s", time.time() - s)
 
