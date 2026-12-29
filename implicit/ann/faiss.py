@@ -159,13 +159,14 @@ class FaissModel(RecommenderBase):
             if implicit.gpu.HAS_CUDA and isinstance(factors, implicit.gpu.Matrix):
                 factors = factors.to_numpy()
 
-        if np.isscalar(itemid):
-            factors /= np.linalg.norm(factors)
-            factors = factors.reshape(1, -1)
-        else:
-            factors /= np.linalg.norm(factors, axis=1)[:, None]
-
-        scores, ids = self.similar_items_index.search(factors.astype("float32"), count)
+        # A scalar lookup can return a view of the trained item factors.
+        # Normalize out of place and leave zero vectors at zero, as in fit.
+        factors = np.atleast_2d(factors)
+        norms = np.linalg.norm(factors, axis=1, keepdims=True)
+        normalized = factors / np.where(norms == 0, 1, norms)
+        scores, ids = self.similar_items_index.search(
+            normalized.astype("float32", copy=False), count
+        )
 
         if np.isscalar(itemid):
             ids, scores = ids[0], scores[0]
