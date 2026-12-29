@@ -23,6 +23,28 @@ class CosineTest(unittest.TestCase, RecommenderBaseTestMixin):
         return implicit.nearest_neighbours.CosineRecommender(K=50)
 
 
+@pytest.mark.parametrize("items", [[2, 1], (2, 1), np.array([2, 1])])
+def test_similar_items_with_selected_candidates(items):
+    model = implicit.nearest_neighbours.ItemItemRecommender()
+    model.similarity = csr_matrix([[1.0, 0.7, 0.0], [0.7, 1.0, 0.0], [0.0, 0.0, 1.0]])
+    # Item 2 is in the catalog but is missing from item 0's sparse row.
+    ids, scores = model.similar_items(0, N=2, items=items)
+    np.testing.assert_array_equal(ids, [1, 2])
+    np.testing.assert_allclose(scores, [0.7, -np.finfo(scores.dtype).max])
+
+    batch_ids, batch_scores = model.similar_items([0, 2], N=2, items=items)
+    np.testing.assert_array_equal(batch_ids, [[1, 2], [2, 1]])
+    np.testing.assert_allclose(batch_scores[0], scores)
+
+
+@pytest.mark.parametrize("invalid", [-1, 3])
+def test_similar_items_rejects_out_of_catalog_candidates(invalid):
+    model = implicit.nearest_neighbours.ItemItemRecommender()
+    model.similarity = csr_matrix(np.eye(3))
+    with pytest.raises(IndexError, match="itemids"):
+        model.similar_items(0, N=2, items=np.array([0, invalid]))
+
+
 def test_all_pairs_knn():
     counts = csr_matrix(
         [

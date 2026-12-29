@@ -138,6 +138,10 @@ class ItemItemRecommender(RecommenderBase):
             ids, scores = ids[mask], scores[mask]
 
         elif items is not None:
+            # Only fill in missing scores for candidates in the model's catalog.
+            items = np.asarray(items)
+            if items.size and (items.max() >= self.similarity.shape[1] or items.min() < 0):
+                raise IndexError("Some of selected itemids are not in the model")
             mask = np.isin(ids, items)
             ids, scores = ids[mask], scores[mask]
 
